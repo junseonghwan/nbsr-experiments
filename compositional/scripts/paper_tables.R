@@ -11,7 +11,8 @@
 #                            (a perturbed genus a method did not test is a false negative), each method at its stated
 #                            rule, NBSR's lfsr and delta-method rows, ANCOM-BC2 without its filter, LinDA with its filter
 #   microbiome_common_set.csv  the appendix grid: the four methods on the genera every method tested
-#   matched_fdr.csv          power at realised FDR 0.05 and 0.10 on the common set (appendix)
+#   matched_fdr_full_panel.csv  power at realised FDR 0.05 and 0.10 on the full panel, every Table 2 row (appendix)
+#   matched_fdr.csv          the same on the common set
 #   dispersion_variants.csv  the per-sample dispersion models on the fixed- and drawn-concentration generators
 #   table3_selex.csv         Table 3: calls on the 27 characterised variants and by direction on the rest
 #   permutation.csv          the label-permutation null: false positives per replicate, share of replicates with
@@ -100,10 +101,18 @@ t2 <- rbind(confusion(full, "call_rec", c("method", "simul_case", "sample_size")
 reps <- full[, .(reps = uniqueN(replicate_id)), by = .(simul_case, sample_size)]
 unt <- full[, .(untested_de_per_rep = sum(!tested & is_de) / uniqueN(replicate_id)), by = .(method, simul_case, sample_size)]
 t2 <- merge(merge(t2, reps, by = c("simul_case", "sample_size")), unt, by = c("method", "simul_case", "sample_size"))
+rm_de <- full[tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, simul_case, sample_size)]
+t2 <- merge(t2, rm_de, by = c("method", "simul_case", "sample_size"), all.x = TRUE)
 t2[, `:=`(fn_per_rep = FN / reps, label = fifelse(method == "linda-prev10", "LinDA, prevalence filter", labels[method]))]
 setorder(t2, simul_case, sample_size, rule, method)
 # `dropped_de_per_rep` is the table's "drop" column: perturbed genera per replicate removed by the method's prevalence filter
-tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), dropped_de_per_rep = round(untested_de_per_rep, 1), fn_per_rep = round(fn_per_rep, 1), TP, FP, FN)]
+tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), rmse_de = round(rmse_de, 3), dropped_de_per_rep = round(untested_de_per_rep, 1), fn_per_rep = round(fn_per_rep, 1), TP, FP, FN)]
+# matched FDR on the full panel, every Table 2 row (genera a method did not test are never called)
+mff <- rbind(full[, .(statistic = "own p-value", tpr05 = power_at(fifelse(tested & !is.na(p_value), p_value, 1), is_de, 0.05), tpr10 = power_at(fifelse(tested & !is.na(p_value), p_value, 1), is_de, 0.10)), by = .(method, simul_case, sample_size)],
+             full[method == "nbsr-laplace-wideint", .(statistic = "lfsr", tpr05 = power_at(lfsr, is_de, 0.05), tpr10 = power_at(lfsr, is_de, 0.10)), by = .(method, simul_case, sample_size)],
+             full[method == "nbsr-laplace-wideint" & !is.na(p_dm), .(statistic = "delta-method", tpr05 = power_at(p_dm, is_de, 0.05), tpr10 = power_at(p_dm, is_de, 0.10)), by = .(method, simul_case, sample_size)])
+mff[, label := fifelse(method == "linda-prev10", "LinDA, prevalence filter", labels[method])]; setorder(mff, simul_case, sample_size, method, statistic)
+tables$matched_fdr_full_panel <- mff[, .(label, statistic, simul_case, sample_size, power_at_fdr05 = round(tpr05, 3), power_at_fdr10 = round(tpr10, 3))]
 # the appendix grid: the four methods at their stated rules on the genera every method tested in that replicate
 B4 <- B[method %in% four]
 common <- B4[, .(ok = all(tested) && uniqueN(method) == 4), by = KEY][ok == TRUE, ..KEY]

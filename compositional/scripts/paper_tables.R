@@ -102,7 +102,8 @@ unt <- full[, .(untested_de_per_rep = sum(!tested & is_de) / uniqueN(replicate_i
 t2 <- merge(merge(t2, reps, by = c("simul_case", "sample_size")), unt, by = c("method", "simul_case", "sample_size"))
 t2[, `:=`(fn_per_rep = FN / reps, label = fifelse(method == "linda-prev10", "LinDA, prevalence filter", labels[method]))]
 setorder(t2, simul_case, sample_size, rule, method)
-tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), fn_per_rep = round(fn_per_rep, 1), untested_de_per_rep = round(untested_de_per_rep, 1), TP, FP, FN)]
+# `dropped_de_per_rep` is the table's "drop" column: perturbed genera per replicate removed by the method's prevalence filter
+tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), dropped_de_per_rep = round(untested_de_per_rep, 1), fn_per_rep = round(fn_per_rep, 1), TP, FP, FN)]
 # the appendix grid: the four methods at their stated rules on the genera every method tested in that replicate
 B4 <- B[method %in% four]
 common <- B4[, .(ok = all(tested) && uniqueN(method) == 4), by = KEY][ok == TRUE, ..KEY]

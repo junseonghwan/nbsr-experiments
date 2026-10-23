@@ -7,8 +7,10 @@
 # Every table that the paper computes from per-feature summaries is written as a CSV and collected in tables.md:
 #   table1_mirna.csv         Table 1: TPR / FDR at each method's own rule and 95% coverage of the perturbed
 #                            features, miRNA benchmark; plus median average precision
-#   table2_microbiome.csv    Table 2 and the appendix grid: power / FDR on the genera every method tested, each
-#                            method at its stated rule, and NBSR's lfsr and delta-method rows
+#   table2_microbiome.csv    Table 2: power / FDR / mean false negatives per replicate on every genus of the panel
+#                            (a perturbed genus a method did not test is a false negative), each method at its stated
+#                            rule, NBSR's lfsr and delta-method rows, ANCOM-BC2 without its filter, LinDA with its filter
+#   microbiome_common_set.csv  the appendix grid: the four methods on the genera every method tested
 #   matched_fdr.csv          power at realised FDR 0.05 and 0.10 on the common set (appendix)
 #   dispersion_variants.csv  the per-sample dispersion models on the fixed- and drawn-concentration generators
 #   table3_selex.csv         Table 3: calls on the 27 characterised variants and by direction on the rest
@@ -82,31 +84,35 @@ t1[startsWith(method, "edger"), cov95_de := NA]      # edgeR provides no interva
 t1[, label := labels[method]]; setorder(t1, sample_size, method)
 tables$table1_mirna <- t1[, .(label, method, sample_size, TPR = round(TPR, 3), FDR = round(FDR, 3), cov95_de = round(cov95_de, 3), AP_median = round(ap_median, 3), TP, FP, FN)]
 
-## ---- Table 2 and the appendix grid: microbiome benchmark ---------------------------------------------------------
+## ---- Table 2: microbiome benchmark on the full panel; the appendix grid on the common set -----------------------
 B <- prep(read_set("microbiome"), "holm_filter")
 four <- c("nbsr-laplace-wideint", "linda", "aldex2", "ancombc2")
+# Table 2: every genus of the panel, a perturbed genus a method did not test being a false negative; FN is the mean
+# number of perturbed genera not called per replicate. ANCOM-BC2 with (its default) and without its sensitivity
+# filter, LinDA with and without its documented 10% prevalence filter (linda-prev10).
+full <- B[method %in% c(four, "linda-prev10")]
+full[, call_rec := fifelse(startsWith(method, "nbsr"), call_wald, call_own)]
+full[, call_nofilter := method == "ancombc2" & tested & !is.na(q_holm) & q_holm <= ALPHA]
+t2 <- rbind(confusion(full, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
+            confusion(full[method == "nbsr-laplace-wideint"], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
+            confusion(full[method == "nbsr-laplace-wideint" & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"],
+            confusion(full[method == "ancombc2"], "call_nofilter", c("method", "simul_case", "sample_size"))[, rule := "ANCOM-BC2, Holm without the sensitivity filter"])
+reps <- full[, .(reps = uniqueN(replicate_id)), by = .(simul_case, sample_size)]
+unt <- full[, .(untested_de_per_rep = sum(!tested & is_de) / uniqueN(replicate_id)), by = .(method, simul_case, sample_size)]
+t2 <- merge(merge(t2, reps, by = c("simul_case", "sample_size")), unt, by = c("method", "simul_case", "sample_size"))
+t2[, `:=`(fn_per_rep = FN / reps, label = fifelse(method == "linda-prev10", "LinDA, prevalence filter", labels[method]))]
+setorder(t2, simul_case, sample_size, rule, method)
+tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), fn_per_rep = round(fn_per_rep, 1), untested_de_per_rep = round(untested_de_per_rep, 1), TP, FP, FN)]
+# the appendix grid: the four methods at their stated rules on the genera every method tested in that replicate
 B4 <- B[method %in% four]
 common <- B4[, .(ok = all(tested) && uniqueN(method) == 4), by = KEY][ok == TRUE, ..KEY]
 C <- merge(B4, common, by = KEY)
 C[, call_rec := fifelse(startsWith(method, "nbsr"), call_wald, call_own)]
-t2 <- rbind(confusion(C, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
+tc <- rbind(confusion(C, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
             confusion(C[method == "nbsr-laplace-wideint"], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
             confusion(C[method == "nbsr-laplace-wideint" & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"])
-t2[, label := labels[method]]; setorder(t2, simul_case, sample_size, rule, method)
-tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), TP, FP, FN)]
-mf <- rbind(C[, .(statistic = "own p-value", tpr05 = power_at(fifelse(tested, p_value, 1), is_de, 0.05),
-                  tpr10 = power_at(fifelse(tested, p_value, 1), is_de, 0.10)), by = .(method, simul_case, sample_size)],
-            C[method == "nbsr-laplace-wideint", .(statistic = "lfsr", tpr05 = power_at(lfsr, is_de, 0.05), tpr10 = power_at(lfsr, is_de, 0.10)), by = .(method, simul_case, sample_size)],
-            C[method == "nbsr-laplace-wideint" & !is.na(p_dm), .(statistic = "delta-method", tpr05 = power_at(p_dm, is_de, 0.05), tpr10 = power_at(p_dm, is_de, 0.10)), by = .(method, simul_case, sample_size)])
-mf[, label := labels[method]]; setorder(mf, simul_case, sample_size, method, statistic)
-tables$matched_fdr <- mf[, .(label, statistic, simul_case, sample_size, power_at_fdr05 = round(tpr05, 3), power_at_fdr10 = round(tpr10, 3))]
-# calibration and fold-change accuracy of the four methods on the common set
-cal <- C[tested == TRUE & !is.na(q025), .(bias = mean(estimate - true_effect), rmse = sqrt(mean((estimate - true_effect)^2)),
-                                          cov95 = mean(q025 <= true_effect & true_effect <= q975)),
-         by = .(method, simul_case, sample_size, truth = fifelse(is_de, "DE", "null"))]
-cal[, label := labels[method]]; setorder(cal, simul_case, sample_size, method, truth)
-tables$microbiome_calibration <- cal[, .(label, simul_case, sample_size, truth, bias = round(bias, 3), rmse = round(rmse, 3), cov95 = round(cov95, 3))]
-
+tc[, label := labels[method]]; setorder(tc, simul_case, sample_size, rule, method)
+tables$microbiome_common_set <- tc[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), TP, FP, FN)]
 ## ---- per-sample dispersion variants (fixed and drawn concentration) --------------------------------------------
 Ai <- read_set("microbiome_Ai")
 disp <- rbind(if (!is.null(Ai)) prep(Ai)[, generator := "kappa_i drawn"], B[method %in% c("nbsr-laplace-wideint", "nbsr-laplace-wsample_wideint", "nbsr-laplace-wdepth_wideint")][, generator := "kappa fixed"], fill = TRUE)

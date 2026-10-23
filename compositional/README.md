@@ -23,11 +23,12 @@ calibration, decision-rule, Laplace-against-HMC and Wald-rule tables, the microb
 at matched FDR, the per-sample dispersion variants, the permutation null, the real-label analyses and
 the ablation variants). `make_paper_figures.R` writes the precision-recall and average-precision
 panels of both benchmarks, the adjusted-p and lfsr scatter plots, the three calibration figures and
-the concentration figure. Four items need the posterior draws themselves, which are not deposited
+the concentration figure. Five items need the posterior draws themselves, which are not deposited
 (about 100 MB per fit): the variance decomposition of the shift, the reference-set sensitivity
-tables, the dispersion-regularisation factorial on the fitted composition, and Figure 2; the
-scripts that produced them are in the private pipeline repository and the draws are available on
-request.
+tables, the dispersion-regularisation factorial on the fitted composition, Figure 2, and the
+figure of the compositional shift's posterior against its true value (the per-draw mode over all
+features); the scripts that produced them are in the private pipeline repository and the draws
+are available on request.
 
 ## 1b. From the raw fits to the released tables
 

@@ -38,8 +38,8 @@ tested; `true_effect` is the target the method is scored against
 `log_fc` (`log2_fc`) is the change in *proportion*, which is non-zero for
 unperturbed features and is not a scoring target. SELEX rows carry `nixon27`
 (the 27 characterised variants), `ltr_survival`, `onu_survival`,
-`minutes_to_midlog` instead of a simulated truth, and `true_effect_abs` is
-`1` for the 27 as a flag only.
+`minutes_to_midlog` instead of a simulated truth; `is_de` equals `nixon27`
+and `true_effect` is `1` for the 27 as a flag only.
 
 NBSR rows: `post_mean`, `post_sd`, `p_pos` (posterior probability that the
 shift-adjusted effect is positive; `lfsr = min(p_pos, 1 - p_pos)`), the

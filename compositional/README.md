@@ -63,8 +63,8 @@ front end:
 - `nbsr_oracle.stan`, `nbsr_offset.stan`, `nbsr_disp.stan`, `nbsr_hs.stan`, `nbsr_nobj.stan` with
   `methods.ablation.json`: the appendix ablations.
 - `estimand.R`: the per-draw estimand, the CLR effect re-centred on the mode of a Gaussian kernel
-  density estimate over the reference set (the most abundant tenth of the panel with a floor of 30
-  features on the miRNA benchmark; the whole panel elsewhere), and the summaries written per fit.
+  density estimate over the whole feature panel (a smaller reference set, the most abundant fraction of
+  the panel, is the appendix's sensitivity analysis), and the summaries written per fit.
 - `fit_laplace.py`: the Laplace route, NBSR's posterior mode and Gaussian draws from the Hessian,
   using the NBSR package (commit 67e11cb); `methods.selex.json` adds the SELEX prior scales
   elicited by its empirical-Bayes procedure.

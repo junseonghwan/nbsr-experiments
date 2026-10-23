@@ -43,9 +43,9 @@ unperturbed features and is not a scoring target. SELEX rows carry `nixon27`
 
 NBSR rows: `post_mean`, `post_sd`, `p_pos` (posterior probability that the
 shift-adjusted effect is positive; `lfsr = min(p_pos, 1 - p_pos)`), the
-posterior quantiles `q005` ... `q995`, `centring_fraction` (the reference set:
-0.1 = most abundant tenth, floor 30, on the miRNA benchmark; 1 = whole panel
-elsewhere), and the delta-method statistic where it was computed: `dm_est`,
+posterior quantiles `q005` ... `q995`, `centring_fraction` (the reference set over
+which the per-draw mode is taken: 1 = the whole panel, the paper's estimand on
+every benchmark), and the delta-method statistic where it was computed: `dm_est`,
 `dm_se`, `p_dm`. The posterior-z Wald p is `2 * pnorm(-abs(post_mean /
 post_sd))`, adjusted by Benjamini-Hochberg within a replicate.
 

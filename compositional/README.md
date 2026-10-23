@@ -29,6 +29,25 @@ tables, the dispersion-regularisation factorial on the fitted composition, and F
 scripts that produced them are in the private pipeline repository and the draws are available on
 request.
 
+## 1b. From the raw fits to the released tables
+
+The deposit of raw outputs holds, per fit, the files the pipeline wrote: `beta_draws.rds` (16,000 draws
+of every coefficient, from the sampler or from the Laplace Gaussian), `stan_data.rds`, `fit_complete.json`
+(settings, seed, diagnostics, wall time) and, for Laplace fits, the NBSR package's mode, Hessian and
+dispersion estimates; HMC fits also hold the dispersion draws (`b_0`, `b_j`, `b_pi`, `sigma_bj`). Two
+scripts turn those into the released tables:
+
+```bash
+Rscript compositional/scripts/summarise_fit.R <unit_dir> <fc.csv>      # one fit -> summary.rds (the estimand)
+Rscript compositional/scripts/export_paper_data.R <out_dir> <dataset> <results_root>   # a tree of summaries -> <dataset>_features.csv.gz
+```
+
+`summarise_fit.R` applies `model/estimand.R` to a fit's draws (the per-draw mode-centred CLR effect) and
+writes the per-feature summary; run over the units of a results tree it reproduces the pipeline's
+`summary.rds` files exactly (checked on miRNA, microbiome and SELEX units by HMC and Laplace). The
+export then concatenates them, joins the delta-method statistic where a `wald_comparison` directory is
+given, and writes the gzipped CSV that `paper_tables.R` and `make_paper_figures.R` read.
+
 ## 2. Regenerate the simulated inputs
 
 The inputs deposit (`paper_inputs.tar.gz`, DOI to be added) holds the exact replicates used, each as

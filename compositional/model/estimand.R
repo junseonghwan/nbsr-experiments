@@ -25,19 +25,19 @@ kde_mode <- function(v) {
   optimize(function(m) sum(dnorm(m, v, kde$bw)), c(lo, hi), maximum = TRUE)$maximum
 }
 
-# The centring locates the null miRNAs' common compositional shift as the
-# mode of the effect distribution over a reference set of miRNAs. The set is
-# the most abundant fraction of the panel, ranked by pooled proportion so
-# that neither condition nor truth is involved. Those effects are estimated
-# precisely and, under the model's own dispersion misspecification, without
-# bias; null miRNAs of intermediate abundance carry a small positive bias
-# that grows sharper with n, and a mode taken over the whole panel drifts
-# toward them and passes the drift to the perturbed miRNAs as an offset of
-# about -0.03 (0.87 coverage on HIGH at n = 40). The mode is robust to the
-# perturbed miRNAs that land in a small set; a mean is not. Settable through
-# NBSR_CENTRING_FRACTION; 1 restores the whole panel. The paper's section
-# "Where the shift is estimated from" gives the sensitivity table.
-CENTRING_FRACTION_DEFAULT <- 0.1
+# The centring locates the null features' common compositional shift as the
+# mode of the effect distribution over a reference set of features. The
+# paper's estimand takes the mode over the WHOLE panel (fraction 1) on every
+# benchmark and on the real data: it is the sparsity assumption stated once,
+# and on the CLR scale the whole-panel mode is the least biased estimate of
+# the true shift. A smaller reference set, the most abundant fraction of the
+# panel by pooled proportion (ranked without reference to condition or
+# truth), is kept as a sensitivity analysis through NBSR_CENTRING_FRACTION:
+# on the miRNA benchmark the most abundant tenth removes a -0.03 offset of
+# the abundant perturbed effects, but it does so by cancelling a bias in the
+# null features' coefficients rather than by estimating the shift better
+# (the paper's appendix "Where the shift is estimated from").
+CENTRING_FRACTION_DEFAULT <- 1
 CENTRING_MIN_MIRNAS <- 30
 
 centring_fraction <- function() {

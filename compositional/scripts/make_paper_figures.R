@@ -206,38 +206,38 @@ invisible(dev.off())
 cat("wrote the figures to", out, "\n")
 
 ## ---- estimated against true log fold change, microbiome benchmark --------------------------------------------------
-# One panel per method and sample size, every genus of the 20 replicates of one case: the reported log fold change
+# Methods in rows and the four sample sizes in columns, every genus of the 20 replicates of one case (no filtered
+# variants: the question here is the estimate, not the call): the reported log fold change
 # (natural log; NBSR's posterior mean) against the true absolute-scale effect. Perturbed genera coloured by direction,
 # unperturbed grey; genera a method did not test are absent and counted in the panel label; the identity line dashed.
-fc_figure <- function(case, ns_show = c(40, 320), file) {
-  D <- read_features("microbiome")[simul_case == case & sample_size %in% ns_show]
-  D <- D[method %in% c("nbsr-laplace-wideint", "linda", "linda-prev10", "aldex2", "ancombc2")]
+fc_figure <- function(case, file) {
+  D <- read_features("microbiome")[simul_case == case]
+  D <- D[method %in% c("nbsr-laplace-wideint", "linda", "ancombc2", "aldex2")]
   D[is.na(tested), tested := FALSE]; D[startsWith(method, "nbsr"), `:=`(tested = TRUE, estimate = post_mean)]
   D[is.na(true_effect_abs), true_effect_abs := true_effect]
-  lab2 <- c(labels, "linda-prev10" = "LinDA, prev. filter")
-  D[, method_lab := factor(lab2[method], lab2[c("nbsr-laplace-wideint", "linda", "linda-prev10", "aldex2", "ancombc2")])]
+  lab2 <- c("nbsr-laplace-wideint" = "NBSR", "linda" = "LinDA", "ancombc2" = "ANCOM-BC2", "aldex2" = "ALDEx2")
+  D[, method_lab := factor(lab2[method], lab2)]
   D[, kind := fcase(!is_de, "unperturbed", true_effect_abs > 0, "increased", default = "decreased")]
   P <- D[tested == TRUE & is.finite(estimate)]
   st <- D[, .(label = sprintf("RMSE %.2f%s", sqrt(mean(((estimate - true_effect_abs)^2)[tested & is_de], na.rm = TRUE)),
-                              if (sum(!tested & is_de) > 0) sprintf("\n%d perturbed\nnot tested", round(sum(!tested & is_de) / uniqueN(replicate_id))) else "")),
+                              if (sum(!tested & is_de) > 0) sprintf("\n%d perturbed untested", round(sum(!tested & is_de) / uniqueN(replicate_id))) else "")),
           by = .(method_lab, sample_size)]
   xr <- range(P$true_effect_abs); xr <- xr + c(-0.15, 0.15) * diff(xr); yl <- c(min(xr[1], -1.5), max(xr[2], 1.5)) + c(-0.4, 0.4)
   P[, est_plot := pmax(pmin(estimate, yl[2]), yl[1])]
-  lab2 <- c(lab2, "nbsr-laplace-wideint" = "NBSR"); levels(P$method_lab)[levels(P$method_lab) == "NBSR (Laplace)"] <- "NBSR"; levels(st$method_lab)[levels(st$method_lab) == "NBSR (Laplace)"] <- "NBSR"
   p <- ggplot(P[order(kind != "unperturbed")], aes(true_effect_abs, est_plot, colour = kind)) +
     geom_abline(slope = 1, intercept = 0, linetype = "22", colour = grey_m, linewidth = 0.4) +
     geom_hline(yintercept = 0, colour = grid_col, linewidth = 0.3) +
-    geom_point(size = 0.35, alpha = 0.45) +
-    geom_text(data = st, aes(x = -Inf, y = Inf, label = label), inherit.aes = FALSE, hjust = -0.08, vjust = 1.15, size = 2.3, colour = ink, lineheight = 0.9) +
+    geom_point(size = 0.3, alpha = 0.45) +
+    geom_text(data = st, aes(x = -Inf, y = Inf, label = label), inherit.aes = FALSE, hjust = -0.06, vjust = 1.15, size = 2.2, colour = ink, lineheight = 0.9) +
     scale_colour_manual(values = c(unperturbed = grey_l, increased = orange, decreased = blue), breaks = c("increased", "decreased", "unperturbed")) +
-    facet_grid(sample_size ~ method_lab, labeller = labeller(sample_size = function(x) paste0("n = ", x))) +
+    facet_grid(method_lab ~ sample_size, labeller = labeller(sample_size = function(x) paste0("n = ", x))) +
     coord_equal(xlim = xr, ylim = yl, expand = FALSE) +
     guides(colour = guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
     labs(x = "true log fold change (absolute abundance)", y = sprintf("estimated log fold change (clipped at %.1f, %.1f)", yl[1], yl[2])) +
     theme_paper() + theme(legend.position = "top", legend.justification = "left", legend.title = element_blank(), legend.key.size = unit(8, "pt"), strip.text.y = element_text(angle = 0))
-  ggsave(file.path(out, file), p, width = 6.8, height = 1.45 * length(ns_show) * diff(yl) / diff(xr) + 0.9, dpi = 300, device = ragg::agg_png, bg = "white")
+  ggsave(file.path(out, file), p, width = 6.8, height = 1.5 * 4 * diff(yl) / diff(xr) + 0.9, dpi = 300, device = ragg::agg_png, bg = "white")
 }
-fc_figure("BAL50", c(40, 320), "fig_foldchange_BAL50.png")
-fc_figure("ALL50", c(40, 320), "fig_foldchange_ALL50.png")
+fc_figure("BAL50", "fig_foldchange_BAL50.png")
+fc_figure("ALL50", "fig_foldchange_ALL50.png")
 cat("wrote the fold-change figures\n")
 

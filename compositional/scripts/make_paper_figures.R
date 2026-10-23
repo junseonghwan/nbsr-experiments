@@ -223,7 +223,9 @@ fc_figure <- function(case, file) {
                               if (sum(!tested & is_de) > 0) sprintf("\n%d perturbed untested", round(sum(!tested & is_de) / uniqueN(replicate_id))) else "")),
           by = .(method_lab, sample_size)]
   xr <- range(P$true_effect_abs); xr <- xr + c(-0.15, 0.15) * diff(xr); yl <- c(min(xr[1], -1.5), max(xr[2], 1.5)) + c(-0.4, 0.4)
-  P[, est_plot := pmax(pmin(estimate, yl[2]), yl[1])]
+  P[, est_plot := pmax(pmin(estimate, yl[2]), yl[1])]   # estimates beyond the axis range are drawn at its edge
+  clipped <- P[estimate != est_plot, .(outside = .N, of = nrow(P[method_lab == .BY$method_lab])), by = method_lab]
+  cat(case, "estimates beyond the axis range (", paste(round(yl, 2), collapse = ", "), "):\n"); print(clipped)
   p <- ggplot(P[order(kind != "unperturbed")], aes(true_effect_abs, est_plot, colour = kind)) +
     geom_abline(slope = 1, intercept = 0, linetype = "22", colour = grey_m, linewidth = 0.4) +
     geom_hline(yintercept = 0, colour = grid_col, linewidth = 0.3) +
@@ -233,7 +235,7 @@ fc_figure <- function(case, file) {
     facet_grid(method_lab ~ sample_size, labeller = labeller(sample_size = function(x) paste0("n = ", x))) +
     coord_equal(xlim = xr, ylim = yl, expand = FALSE) +
     guides(colour = guide_legend(override.aes = list(size = 2.5, alpha = 1))) +
-    labs(x = "true log fold change (absolute abundance)", y = sprintf("estimated log fold change (clipped at %.1f, %.1f)", yl[1], yl[2])) +
+    labs(x = "true log fold change (absolute abundance)", y = "estimated log fold change") +
     theme_paper() + theme(legend.position = "top", legend.justification = "left", legend.title = element_blank(), legend.key.size = unit(8, "pt"), strip.text.y = element_text(angle = 0))
   ggsave(file.path(out, file), p, width = 6.8, height = 1.5 * 4 * diff(yl) / diff(xr) + 0.9, dpi = 300, device = ragg::agg_png, bg = "white")
 }

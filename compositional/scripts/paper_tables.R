@@ -137,10 +137,11 @@ if (nrow(disp)) {
 ## ---- Table 3: SELEX ----------------------------------------------------------------------------------------------
 X <- prep(read_set("selex"), "holm_filter")
 X[, up := !is.na(estimate) & estimate > 0]
+X[, up_dm := !is.na(dm_est) & dm_est > 0]   # the delta-method row reads the direction from its own estimate (the fixed-shift effect)
 sx <- function(col, rule) X[, .(on27 = sum(get(col) & nixon27), others_up = sum(get(col) & up & !nixon27), others_down = sum(get(col) & !up & !nixon27)),
                              by = UNIT][, lapply(.SD, mean), by = .(method, sample_size), .SDcols = c("on27", "others_up", "others_down")][, rule := rule]
 t3 <- rbind(sx("call_own", "own rule")[!startsWith(method, "nbsr") | TRUE], X[startsWith(method, "nbsr")][, .(on27 = sum(call_wald & nixon27), others_up = sum(call_wald & up & !nixon27), others_down = sum(call_wald & !up & !nixon27)), by = UNIT][, lapply(.SD, mean), by = .(method, sample_size), .SDcols = c("on27", "others_up", "others_down")][, rule := "NBSR, posterior-z Wald + BH"],
-            X[startsWith(method, "nbsr") & !is.na(p_dm)][, .(on27 = sum(call_dm & nixon27), others_up = sum(call_dm & up & !nixon27), others_down = sum(call_dm & !up & !nixon27)), by = UNIT][, lapply(.SD, mean), by = .(method, sample_size), .SDcols = c("on27", "others_up", "others_down")][, rule := "NBSR, delta-method shift + BH"])
+            X[startsWith(method, "nbsr") & !is.na(p_dm)][, .(on27 = sum(call_dm & nixon27), others_up = sum(call_dm & up_dm & !nixon27), others_down = sum(call_dm & !up_dm & !nixon27)), by = UNIT][, lapply(.SD, mean), by = .(method, sample_size), .SDcols = c("on27", "others_up", "others_down")][, rule := "NBSR, delta-method shift + BH"])
 t3[startsWith(method, "nbsr") & rule == "own rule", rule := "NBSR, lfsr <= 1e-3"]
 setorder(t3, sample_size, method, rule)
 tables$table3_selex <- t3[, .(rule, method, sample_size, on27 = round(on27, 1), others_up = round(others_up, 1), others_down = round(others_down, 1))]

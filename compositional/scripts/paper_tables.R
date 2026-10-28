@@ -7,7 +7,8 @@
 # Every table that the paper computes from per-feature summaries is written as a CSV and collected in tables.md:
 #   table1_mirna.csv         Table 1: TPR / FDR at each method's own rule, fold-change RMSE over the perturbed features
 #                            the method tested, and their 95% coverage, miRNA benchmark; plus median average precision
-#   table2_microbiome.csv    Table 2: power / FDR / mean false negatives per replicate on every genus of the panel
+#   table2_microbiome.csv    Table 2: power / FDR / mean false negatives per replicate on every genus of the panel; NBSR
+#                            with the per-sample dispersion offsets (label "NBSR") and without ("NBSR, base dispersion")
 #                            (a perturbed genus a method did not test is a false negative), each method at its stated
 #                            rule, NBSR's lfsr and delta-method rows, ANCOM-BC2 without its filter, LinDA with its filter
 #   microbiome_common_set.csv  the appendix grid: the four methods on the genera every method tested
@@ -38,7 +39,10 @@ read_set <- function(stem) {   # a dataset released as one or several files
   fs <- fs[!grepl(paste0(stem, "_Ai_"), fs)]
   if (!length(fs)) return(NULL)
   rbindlist(lapply(fs, read_gz), fill = TRUE) }
-labels <- c("nbsr-hmc" = "NBSR (HMC)", "nbsr-laplace" = "NBSR (Laplace)", "nbsr-laplace-wideint" = "NBSR", "nbsr-laplace-eb" = "NBSR",
+# The microbiome benchmark's headline NBSR fit carries the per-sample dispersion offsets c_i (eq. disp with w_i the
+# centred sample indicator); the fit without them is reported as the base-model control.
+NBSR_MICRO <- "nbsr-laplace-wsample_wideint"; NBSR_MICRO_BASE <- "nbsr-laplace-wideint"; NBSR_MICRO_BOTH <- c(NBSR_MICRO, NBSR_MICRO_BASE)
+labels <- c("nbsr-hmc" = "NBSR (HMC)", "nbsr-laplace" = "NBSR (Laplace)", "nbsr-laplace-wsample_wideint" = "NBSR", "nbsr-laplace-wideint" = "NBSR, base dispersion", "nbsr-laplace-eb" = "NBSR",
             "linda" = "LinDA", "aldex2" = "ALDEx2", "ancombc" = "ANCOM-BC", "ancombc2" = "ANCOM-BC2", "deseq2" = "DESeq2",
             "deseq2-shrink" = "DESeq2 + apeglm", "deseq2-poscounts" = "DESeq2 (poscounts)", "edger-qlf" = "edgeR QLF", "edger-lrt" = "edgeR LRT")
 UNIT <- c("method", "simul_case", "sample_size", "replicate_id"); KEY <- c("simul_case", "sample_size", "replicate_id", "feature")
@@ -88,17 +92,18 @@ t1[, label := labels[method]]; setorder(t1, sample_size, method)
 tables$table1_mirna <- t1[, .(label, method, sample_size, TPR = round(TPR, 3), FDR = round(FDR, 3), rmse_de = round(rmse_de, 3), cov95_de = round(cov95_de, 3), AP_median = round(ap_median, 3), TP, FP, FN)]
 
 ## ---- Table 2: microbiome benchmark on the full panel; the appendix grid on the common set -----------------------
-B <- prep(read_set("microbiome"), "holm_filter")
-four <- c("nbsr-laplace-wideint", "linda", "aldex2", "ancombc2")
+# The deposit also carries the dense backup cases (ALL100, BAL100, BAL150, BAL200); the paper's tables are the three cases.
+B <- prep(read_set("microbiome")[simul_case %in% c("ALL25", "ALL50", "BAL50")], "holm_filter")
+four <- c(NBSR_MICRO, "linda", "aldex2", "ancombc2")
 # Table 2: every genus of the panel, a perturbed genus a method did not test being a false negative; FN is the mean
 # number of perturbed genera not called per replicate. ANCOM-BC2 with (its default) and without its sensitivity
 # filter, LinDA with and without its documented 10% prevalence filter (linda-prev10).
-full <- B[method %in% c(four, "linda-prev10")]
+full <- B[method %in% c(four, NBSR_MICRO_BASE, "linda-prev10")]
 full[, call_rec := fifelse(startsWith(method, "nbsr"), call_wald, call_own)]
 full[, call_nofilter := method == "ancombc2" & tested & !is.na(q_holm) & q_holm <= ALPHA]
 t2 <- rbind(confusion(full, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
-            confusion(full[method == "nbsr-laplace-wideint"], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
-            confusion(full[method == "nbsr-laplace-wideint" & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"],
+            confusion(full[method %in% NBSR_MICRO_BOTH], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
+            confusion(full[method %in% NBSR_MICRO_BOTH & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"],
             confusion(full[method == "ancombc2"], "call_nofilter", c("method", "simul_case", "sample_size"))[, rule := "ANCOM-BC2, Holm without the sensitivity filter"])
 reps <- full[, .(reps = uniqueN(replicate_id)), by = .(simul_case, sample_size)]
 unt <- full[, .(untested_de_per_rep = sum(!tested & is_de) / uniqueN(replicate_id)), by = .(method, simul_case, sample_size)]
@@ -111,8 +116,8 @@ setorder(t2, simul_case, sample_size, rule, method)
 tables$table2_microbiome <- t2[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), rmse_de = round(rmse_de, 3), dropped_de_per_rep = round(untested_de_per_rep, 1), fn_per_rep = round(fn_per_rep, 1), TP, FP, FN)]
 # matched FDR on the full panel, every Table 2 row (genera a method did not test are never called)
 mff <- rbind(full[, .(statistic = "own p-value", tpr05 = power_at(fifelse(tested & !is.na(p_value), p_value, 1), is_de, 0.05), tpr10 = power_at(fifelse(tested & !is.na(p_value), p_value, 1), is_de, 0.10)), by = .(method, simul_case, sample_size)],
-             full[method == "nbsr-laplace-wideint", .(statistic = "lfsr", tpr05 = power_at(lfsr, is_de, 0.05), tpr10 = power_at(lfsr, is_de, 0.10)), by = .(method, simul_case, sample_size)],
-             full[method == "nbsr-laplace-wideint" & !is.na(p_dm), .(statistic = "delta-method", tpr05 = power_at(p_dm, is_de, 0.05), tpr10 = power_at(p_dm, is_de, 0.10)), by = .(method, simul_case, sample_size)])
+             full[method %in% NBSR_MICRO_BOTH, .(statistic = "lfsr", tpr05 = power_at(lfsr, is_de, 0.05), tpr10 = power_at(lfsr, is_de, 0.10)), by = .(method, simul_case, sample_size)],
+             full[method %in% NBSR_MICRO_BOTH & !is.na(p_dm), .(statistic = "delta-method", tpr05 = power_at(p_dm, is_de, 0.05), tpr10 = power_at(p_dm, is_de, 0.10)), by = .(method, simul_case, sample_size)])
 mff[, label := fifelse(method == "linda-prev10", "LinDA, prevalence filter", labels[method])]; setorder(mff, simul_case, sample_size, method, statistic)
 tables$matched_fdr_full_panel <- mff[, .(label, statistic, simul_case, sample_size, power_at_fdr05 = round(tpr05, 3), power_at_fdr10 = round(tpr10, 3))]
 # the appendix grid: the four methods at their stated rules on the genera every method tested in that replicate
@@ -121,8 +126,8 @@ common <- B4[, .(ok = all(tested) && uniqueN(method) == 4), by = KEY][ok == TRUE
 C <- merge(B4, common, by = KEY)
 C[, call_rec := fifelse(startsWith(method, "nbsr"), call_wald, call_own)]
 tc <- rbind(confusion(C, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
-            confusion(C[method == "nbsr-laplace-wideint"], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
-            confusion(C[method == "nbsr-laplace-wideint" & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"])
+            confusion(C[method == NBSR_MICRO], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
+            confusion(C[method == NBSR_MICRO & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"])
 tc[, label := labels[method]]; setorder(tc, simul_case, sample_size, rule, method)
 tables$microbiome_common_set <- tc[, .(rule, label, simul_case, sample_size, power = round(TPR, 3), FDR = round(FDR, 3), TP, FP, FN)]
 ## ---- per-sample dispersion variants (fixed and drawn concentration) --------------------------------------------

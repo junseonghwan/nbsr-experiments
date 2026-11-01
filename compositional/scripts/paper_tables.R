@@ -79,7 +79,7 @@ power_at <- function(p, de, target) { o <- order(p); de <- de[o]; fdr <- cumsum(
 tables <- list()
 
 ## ---- Table 1: miRNA benchmark ------------------------------------------------------------------------------------
-M <- prep(read_set("mirna"), "filter")
+M <- prep(read_set("mirna"), "holm_filter")   # ANCOM-BC2 at its default: Holm within replicate, with the sensitivity filter
 M1 <- M[method %in% c("nbsr-hmc", "nbsr-laplace", "linda", "aldex2", "ancombc", "ancombc2", "deseq2", "deseq2-shrink", "edger-qlf", "edger-lrt")]
 t1 <- confusion(M1, "call_own", c("method", "sample_size"))
 cov <- M1[tested == TRUE & is_de == TRUE & !is.na(q025), .(cov95_de = mean(q025 <= true_effect & true_effect <= q975)), by = .(method, sample_size)]
@@ -87,8 +87,14 @@ ap <- M1[, .(ap = ap_one(stat, is_de)), by = UNIT][, .(ap_median = median(ap), a
 # fold-change error: RMSE of the reported effect against the truth over the perturbed features the method tested
 rm1 <- M1[tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, sample_size)]
 t1 <- Reduce(function(a, b) merge(a, b, by = c("method", "sample_size"), all.x = TRUE), list(t1, cov, ap, rm1))
+# ANCOM-BC2 without its sensitivity filter (Holm alone), as an extra row of Table 1
+M[, call_nofilter := method == "ancombc2" & tested & !is.na(q_holm) & q_holm <= ALPHA]
+nf <- confusion(M[method == "ancombc2"], "call_nofilter", c("method", "sample_size"))
+nf <- merge(nf, M[method == "ancombc2" & tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, sample_size)], by = c("method", "sample_size"))
+nf[, `:=`(method = "ancombc2-nofilter", cov95_de = NA_real_, ap_median = NA_real_)]
+t1 <- rbind(t1, nf, fill = TRUE)
 t1[startsWith(method, "edger"), cov95_de := NA]      # edgeR provides no interval
-t1[, label := labels[method]]; setorder(t1, sample_size, method)
+t1[, label := fifelse(method == "ancombc2-nofilter", "ANCOM-BC2, Holm without the sensitivity filter", labels[method])]; setorder(t1, sample_size, method)
 tables$table1_mirna <- t1[, .(label, method, sample_size, TPR = round(TPR, 3), FDR = round(FDR, 3), rmse_de = round(rmse_de, 3), cov95_de = round(cov95_de, 3), AP_median = round(ap_median, 3), TP, FP, FN)]
 
 ## ---- Table 2: microbiome benchmark on the full panel; the appendix grid on the common set -----------------------

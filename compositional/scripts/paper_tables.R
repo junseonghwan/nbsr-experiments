@@ -43,7 +43,7 @@ read_set <- function(stem) {   # a dataset released as one or several files
 # centred sample indicator); the fit without them is reported as the base-model control.
 NBSR_MICRO <- "nbsr-laplace-wsample_wideint"; NBSR_MICRO_BASE <- "nbsr-laplace-wideint"; NBSR_MICRO_BOTH <- c(NBSR_MICRO, NBSR_MICRO_BASE)
 labels <- c("nbsr-hmc" = "NBSR (HMC)", "nbsr-laplace" = "NBSR (Laplace)", "nbsr-laplace-wsample_wideint" = "NBSR", "nbsr-laplace-wideint" = "NBSR, base dispersion", "nbsr-laplace-eb" = "NBSR",
-            "linda" = "LinDA", "aldex2" = "ALDEx2", "ancombc" = "ANCOM-BC", "ancombc2" = "ANCOM-BC2", "deseq2" = "DESeq2",
+            "linda" = "LinDA", "aldex2" = "ALDEx2", "ancombc" = "ANCOM-BC", "ancombc2" = "ANCOM-BC2", "ancombc2-bh" = "ANCOM-BC2, BH", "deseq2" = "DESeq2",
             "deseq2-shrink" = "DESeq2 + apeglm", "deseq2-poscounts" = "DESeq2 (poscounts)", "edger-qlf" = "edgeR QLF", "edger-lrt" = "edgeR LRT")
 UNIT <- c("method", "simul_case", "sample_size", "replicate_id"); KEY <- c("simul_case", "sample_size", "replicate_id", "feature")
 
@@ -67,7 +67,11 @@ prep <- function(D, ancombc2_rule = c("filter", "holm_filter")) {
   D[, call_own := fcase(nb, call_lfsr,
                         method == "ancombc2" & ancombc2_rule == "filter", tested & called %in% TRUE & passed_sens %in% TRUE,
                         method == "ancombc2", tested & !is.na(q_holm) & q_holm <= ALPHA & passed_sens %in% TRUE,
+                        method == "ancombc2-bh", tested & called %in% TRUE & passed_sens %in% TRUE,   # the BH fit: its BH flag and BH-based sensitivity filter
                         default = tested & called %in% TRUE)]
+  # ANCOM-BC2 before its sensitivity filter, under the adjustment the fit used (Holm for ancombc2, BH for ancombc2-bh)
+  D[, call_nofilter := fcase(method == "ancombc2", tested & !is.na(q_holm) & q_holm <= ALPHA,
+                             method == "ancombc2-bh", tested & called %in% TRUE, default = FALSE)]
   D[is.na(call_own), call_own := FALSE]
   D[, stat := fifelse(tested & is.finite(estimate / se), abs(estimate / se), -Inf)]
   D }
@@ -80,7 +84,7 @@ tables <- list()
 
 ## ---- Table 1: miRNA benchmark ------------------------------------------------------------------------------------
 M <- prep(read_set("mirna"), "holm_filter")   # ANCOM-BC2 at its default: Holm within replicate, with the sensitivity filter
-M1 <- M[method %in% c("nbsr-hmc", "nbsr-laplace", "linda", "aldex2", "ancombc", "ancombc2", "deseq2", "deseq2-shrink", "edger-qlf", "edger-lrt")]
+M1 <- M[method %in% c("nbsr-hmc", "nbsr-laplace", "linda", "aldex2", "ancombc", "ancombc2", "ancombc2-bh", "deseq2", "deseq2-shrink", "edger-qlf", "edger-lrt")]
 t1 <- confusion(M1, "call_own", c("method", "sample_size"))
 cov <- M1[tested == TRUE & is_de == TRUE & !is.na(q025), .(cov95_de = mean(q025 <= true_effect & true_effect <= q975)), by = .(method, sample_size)]
 ap <- M1[, .(ap = ap_one(stat, is_de)), by = UNIT][, .(ap_median = median(ap), ap_mean = mean(ap)), by = .(method, sample_size)]
@@ -88,13 +92,14 @@ ap <- M1[, .(ap = ap_one(stat, is_de)), by = UNIT][, .(ap_median = median(ap), a
 rm1 <- M1[tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, sample_size)]
 t1 <- Reduce(function(a, b) merge(a, b, by = c("method", "sample_size"), all.x = TRUE), list(t1, cov, ap, rm1))
 # ANCOM-BC2 without its sensitivity filter (Holm alone), as an extra row of Table 1
-M[, call_nofilter := method == "ancombc2" & tested & !is.na(q_holm) & q_holm <= ALPHA]
-nf <- confusion(M[method == "ancombc2"], "call_nofilter", c("method", "sample_size"))
-nf <- merge(nf, M[method == "ancombc2" & tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, sample_size)], by = c("method", "sample_size"))
-nf[, `:=`(method = "ancombc2-nofilter", cov95_de = NA_real_, ap_median = NA_real_)]
+ABC <- c("ancombc2", "ancombc2-bh")
+nf <- confusion(M[method %in% ABC], "call_nofilter", c("method", "sample_size"))
+nf <- merge(nf, M[method %in% ABC & tested == TRUE & is_de == TRUE, .(rmse_de = sqrt(mean((estimate - true_effect)^2))), by = .(method, sample_size)], by = c("method", "sample_size"))
+nf[, `:=`(method = paste0(method, "-nofilter"), cov95_de = NA_real_, ap_median = NA_real_)]
 t1 <- rbind(t1, nf, fill = TRUE)
 t1[startsWith(method, "edger"), cov95_de := NA]      # edgeR provides no interval
-t1[, label := fifelse(method == "ancombc2-nofilter", "ANCOM-BC2, Holm without the sensitivity filter", labels[method])]; setorder(t1, sample_size, method)
+t1[, label := fcase(method == "ancombc2-nofilter", "ANCOM-BC2, Holm without the sensitivity filter",
+                    method == "ancombc2-bh-nofilter", "ANCOM-BC2, BH without the sensitivity filter", default = labels[method])]; setorder(t1, sample_size, method)
 tables$table1_mirna <- t1[, .(label, method, sample_size, TPR = round(TPR, 3), FDR = round(FDR, 3), rmse_de = round(rmse_de, 3), cov95_de = round(cov95_de, 3), AP_median = round(ap_median, 3), TP, FP, FN)]
 
 ## ---- Table 2: microbiome benchmark on the full panel; the appendix grid on the common set -----------------------
@@ -104,13 +109,13 @@ four <- c(NBSR_MICRO, "linda", "aldex2", "ancombc2")
 # Table 2: every genus of the panel, a perturbed genus a method did not test being a false negative; FN is the mean
 # number of perturbed genera not called per replicate. ANCOM-BC2 with (its default) and without its sensitivity
 # filter, LinDA with and without its documented 10% prevalence filter (linda-prev10).
-full <- B[method %in% c(four, NBSR_MICRO_BASE, "linda-prev10")]
+full <- B[method %in% c(four, NBSR_MICRO_BASE, "linda-prev10", "ancombc2-bh")]
 full[, call_rec := fifelse(startsWith(method, "nbsr"), call_wald, call_own)]
-full[, call_nofilter := method == "ancombc2" & tested & !is.na(q_holm) & q_holm <= ALPHA]
 t2 <- rbind(confusion(full, "call_rec", c("method", "simul_case", "sample_size"))[, rule := "stated rule"],
             confusion(full[method %in% NBSR_MICRO_BOTH], "call_lfsr", c("method", "simul_case", "sample_size"))[, rule := "NBSR, lfsr <= 1e-3"],
             confusion(full[method %in% NBSR_MICRO_BOTH & !is.na(p_dm)], "call_dm", c("method", "simul_case", "sample_size"))[, rule := "NBSR, delta-method shift + BH"],
-            confusion(full[method == "ancombc2"], "call_nofilter", c("method", "simul_case", "sample_size"))[, rule := "ANCOM-BC2, Holm without the sensitivity filter"])
+            confusion(full[method == "ancombc2"], "call_nofilter", c("method", "simul_case", "sample_size"))[, rule := "ANCOM-BC2, Holm without the sensitivity filter"],
+            confusion(full[method == "ancombc2-bh"], "call_nofilter", c("method", "simul_case", "sample_size"))[, rule := "ANCOM-BC2, BH without the sensitivity filter"])
 reps <- full[, .(reps = uniqueN(replicate_id)), by = .(simul_case, sample_size)]
 unt <- full[, .(untested_de_per_rep = sum(!tested & is_de) / uniqueN(replicate_id)), by = .(method, simul_case, sample_size)]
 t2 <- merge(merge(t2, reps, by = c("simul_case", "sample_size")), unt, by = c("method", "simul_case", "sample_size"))

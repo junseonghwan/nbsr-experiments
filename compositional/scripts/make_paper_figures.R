@@ -230,7 +230,7 @@ cat("wrote the figures to", out, "\n")
 # variants: the question here is the estimate, not the call): the reported log fold change
 # (natural log; NBSR's posterior mean) against the true absolute-scale effect. Perturbed genera coloured by direction,
 # unperturbed grey; genera a method did not test are absent and counted in the panel label; the identity line dashed.
-lab2 <- c("nbsr-laplace-wideint" = "NBSR", "linda" = "LinDA", "ancombc2" = "ANCOM-BC2", "aldex2" = "ALDEx2")
+lab2 <- c("nbsr-laplace-wsample_wideint" = "NBSR", "linda" = "LinDA", "ancombc2" = "ANCOM-BC2", "aldex2" = "ALDEx2")
 prep_fc <- function(case) {
   D <- read_features("microbiome")[simul_case == case]
   D <- D[method %in% names(lab2)]

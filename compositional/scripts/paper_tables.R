@@ -3,7 +3,7 @@
 # The data file is paper_data.tar.gz deposited to Zenodo 10.5281/zenodo.25140570
 #
 #   Rscript compositional/scripts/paper_tables.R [<data_dir>] [<out_dir>]
-#   defaults: compositional/data/outputs (the unpacked deposit) and compositional/tables
+#   defaults: compositional/outputs/paper_data (the unpacked deposit) and compositional/tables
 #
 # Every table that the paper computes from per-feature summaries is written as a CSV and collected in tables.md:
 #   table1_mirna.csv         Table 1: TPR / FDR at each method's own rule, fold-change RMSE over the perturbed features
@@ -31,7 +31,7 @@
 # the fitted composition (tab:regularise) and Figure 2.
 suppressPackageStartupMessages(library(data.table))
 args <- commandArgs(trailingOnly = TRUE)
-data_dir <- if (length(args) >= 1) args[1] else "compositional/data/outputs/paper_data"
+data_dir <- if (length(args) >= 1) args[1] else "compositional/outputs/paper_data"
 out <- if (length(args) >= 2) args[2] else "compositional/tables"; dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ALPHA <- 0.05; LFSR_THR <- 1e-3; LFSR_TOL <- 1e-9
 read_gz <- function(f) fread(cmd = paste("gzip -dc", shQuote(f)))

@@ -1,9 +1,10 @@
 #!/usr/bin/env Rscript
-# Rebuild the paper's benchmark figures, either from the released per-feature outputs (the Zenodo deposit) or from
+# Rebuild the paper's benchmark figures, either from the released per-feature outputs or from
 # the per-figure summary data that this script itself writes.
+# The data file is paper_data.tar.gz deposited to Zenodo 10.5281/zenodo.25140570.
 #
 #   Rscript compositional/scripts/make_paper_figures.R [<data_dir>] [<out_dir>] [--write-data <dir>] [--from-data <dir>]
-#   defaults: compositional/data/outputs (the unpacked deposit) and compositional/figures
+#   defaults: compositional/outputs/paper_data (the unpacked deposit) and compositional/figures
 #
 # Full mode (default): reads the per-feature files below, draws every figure and, with --write-data, also writes
 # each figure's plotted data as <dir>/<figure>__<part>.csv.gz (a few MB in all).
@@ -27,7 +28,7 @@ args <- commandArgs(trailingOnly = TRUE)
 flag <- function(name) { i <- match(name, args); if (is.na(i)) NULL else args[i + 1] }
 write_dir <- flag("--write-data"); from_dir <- flag("--from-data")
 pos <- args[!args %in% c("--write-data", "--from-data", write_dir, from_dir)]
-data_dir <- if (length(pos) >= 1) pos[1] else "compositional/data/outputs/paper_data/"
+data_dir <- if (length(pos) >= 1) pos[1] else "compositional/outputs/paper_data/"
 out <- if (length(pos) >= 2) pos[2] else "compositional/figures"; dir.create(out, showWarnings = FALSE, recursive = TRUE)
 if (!is.null(write_dir)) dir.create(write_dir, showWarnings = FALSE, recursive = TRUE)
 

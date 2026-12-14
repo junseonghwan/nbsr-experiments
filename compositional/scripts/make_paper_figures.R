@@ -27,7 +27,7 @@ args <- commandArgs(trailingOnly = TRUE)
 flag <- function(name) { i <- match(name, args); if (is.na(i)) NULL else args[i + 1] }
 write_dir <- flag("--write-data"); from_dir <- flag("--from-data")
 pos <- args[!args %in% c("--write-data", "--from-data", write_dir, from_dir)]
-data_dir <- if (length(pos) >= 1) pos[1] else "compositional/data/outputs"
+data_dir <- if (length(pos) >= 1) pos[1] else "compositional/data/outputs/paper_data/"
 out <- if (length(pos) >= 2) pos[2] else "compositional/figures"; dir.create(out, showWarnings = FALSE, recursive = TRUE)
 if (!is.null(write_dir)) dir.create(write_dir, showWarnings = FALSE, recursive = TRUE)
 
@@ -118,8 +118,8 @@ draw_ranking <- function(bench, d) {
     scale_linewidth_manual(values = c(`FALSE` = 0.4, `TRUE` = 0.9)) + scale_size_manual(values = c(`FALSE` = 0.9, `TRUE` = 1.6)) + scale_colour_manual(values = cols) +
     scale_x_continuous(breaks = ns, limits = c(xr[1] * 0.9, xr[2] + xpad)) + scale_y_continuous(labels = pct, limits = c(0, 1)) + coord_cartesian(clip = "off") +
     labs(title = "Mean average precision", x = "samples per condition", y = "average precision") + theme_paper()
-  ggsave(file.path(out, paste0("fig_ranking_", bench, "_pr.pdf")), p_a, width = 1.9 * length(ns) + 0.6, height = 2.4, device = cairo_pdf)
-  ggsave(file.path(out, paste0("fig_ranking_", bench, "_ap.pdf")), p_b, width = 3.0, height = 2.4, device = cairo_pdf)
+  ggsave(file.path(out, paste0("fig_ranking_", bench, "_pr.pdf")), p_a, width = 1.9 * length(ns) + 0.6, height = 2.4, device = "pdf")
+  ggsave(file.path(out, paste0("fig_ranking_", bench, "_ap.pdf")), p_b, width = 3.0, height = 2.4, device = "pdf")
   cat("mean AP:\n"); print(dcast(AP[, .(method_lab, sample_size, v = sprintf("%.3f", ap))], method_lab ~ sample_size, value.var = "v"))
 }
 
@@ -173,10 +173,13 @@ draw_lfsr <- function(bench, d) {
 ranking_figures <- function(bench) {
   if (is.null(from_dir)) {
     D <- load_bench(bench)
-    rk <- prep_ranking(bench, D); qv <- prep_qvalue(bench, D); lf <- prep_lfsr(bench, D)
+    rk <- prep_ranking(bench, D); 
+    qv <- prep_qvalue(bench, D); 
+    lf <- prep_lfsr(bench, D)
     save_data(paste0("fig_ranking_", bench), rk); save_data(paste0("fig_qvalue_", bench), qv); save_data(paste0("fig_lfsr_", bench), lf)
   } else {
-    rk <- load_data(paste0("fig_ranking_", bench), c("pr", "ap")); qv <- load_data(paste0("fig_qvalue_", bench), c("points", "labels"))
+    rk <- load_data(paste0("fig_ranking_", bench), c("pr", "ap")); 
+    qv <- load_data(paste0("fig_qvalue_", bench), c("points", "labels"))
     lf <- load_data(paste0("fig_lfsr_", bench), c("points", "labels"))
   }
   draw_ranking(bench, rk); draw_qvalue(bench, qv); draw_lfsr(bench, lf)

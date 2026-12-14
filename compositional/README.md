@@ -7,7 +7,7 @@ simulated inputs, and to refit the models.
 
 ## 1. Rebuild the tables and figures from the released outputs
 
-Download the outputs deposit from Zenodo (DOI to be added) and unpack it as `compositional/data/outputs/`.
+Download the outputs deposit from Zenodo (10.5281/zenodo.25140570) and unpack it as `compositional/data/outputs/`.
 It holds one gzipped CSV per benchmark with one row per method, simulation case, sample size,
 replicate and feature, unfiltered (every feature a method reported, with a `tested` flag), plus a
 README with the column dictionary and `SHA256SUMS`. Then, from the repository root:
@@ -17,11 +17,13 @@ Rscript compositional/scripts/paper_tables.R          # -> compositional/tables/
 Rscript compositional/scripts/make_paper_figures.R    # -> compositional/figures/
 ```
 
-Both need R with `data.table`, `ggplot2` and `ragg`, and `gzip` on the path. `paper_tables.R`
-writes Tables 1 to 3 and the appendix tables that are computed from per-feature summaries (the
+Both need R with `data.table`, `ggplot2` and `ragg`, and `gzip` on the path. 
+
+- `paper_tables.R` writes Tables 1 to 3 and the appendix tables that are computed from per-feature summaries (the
 calibration, decision-rule, Laplace-against-HMC and Wald-rule tables, the microbiome grid with power
 at matched FDR, the per-sample dispersion variants, the permutation null, the real-label analyses and
-the ablation variants). `make_paper_figures.R` writes the precision-recall and average-precision
+the ablation variants). 
+- `make_paper_figures.R` writes the precision-recall and average-precision
 panels of both benchmarks, the adjusted-p and lfsr scatter plots, the three calibration figures and
 the concentration figure. Five items need the posterior draws themselves, which are not deposited
 (about 100 MB per fit): the variance decomposition of the shift, the reference-set sensitivity
@@ -51,7 +53,7 @@ given, and writes the gzipped CSV that `paper_tables.R` and `make_paper_figures.
 
 ## 2. Regenerate the simulated inputs
 
-The inputs deposit (`paper_inputs.tar.gz`, DOI to be added) holds the exact replicates used, each as
+The inputs deposit (`paper_inputs.tar.gz`) holds the exact replicates used, each as
 `Y.csv` (counts), `X.csv` (design) and `fc.csv` (truth). They can also be regenerated:
 
 - **miRNA benchmark**: the Dirichlet-multinomial generator of the miRNA paper,

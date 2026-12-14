@@ -1,3 +1,13 @@
+
+This repository contains scripts for reproducing the results related to negative binomial softmax regression (NBSR).
+
+# Bayesian compositional differential abundance with NBSR
+
+The reproduction material for the compositional differential-abundance paper is under [`compositional/`](compositional/): scripts
+that rebuild every table and figure from the released per-feature outputs (Zenodo DOI to be added),
+the generators of the simulated miRNA and microbiome benchmarks, the SELEX and stool-study inputs, and
+the Stan models with their settings. See `compositional/README.md`.
+
 # Repository for reproducing results related to NBSR paper for miRNA-seq
 
 The scripts for reproducing the figures for [Improved differential expression analysis of miRNA-seq data by modeling competition to be counted](https://www.biorxiv.org/content/10.1101/2024.05.07.592964v2) can be found under `paper/`. The accompanying datasets are available on [Zenodo](https://doi.org/10.5281/zenodo.13127864).
@@ -64,9 +74,3 @@ Download the `carcinoma.tar.gz` from Zenodo under `data/`. Then, decompress it, 
 
 Please raise an issue if any figure cannot be reproduced or is missing from the paper, or if you have questions about running the scripts.
 
-## Bayesian compositional differential abundance with NBSR
-
-The reproduction material for the compositional differential-abundance paper is under [`compositional/`](compositional/): scripts
-that rebuild every table and figure from the released per-feature outputs (Zenodo DOI to be added),
-the generators of the simulated miRNA and microbiome benchmarks, the SELEX and stool-study inputs, and
-the Stan models with their settings. See `compositional/README.md`.

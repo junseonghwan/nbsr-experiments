@@ -1,5 +1,6 @@
 #!/usr/bin/env Rscript
-# Rebuild the paper's tables from the released per-feature outputs (the Zenodo deposit).
+# Rebuild the paper's tables from the released per-feature outputs.
+# The data file is paper_data.tar.gz deposited to Zenodo 10.5281/zenodo.25140570
 #
 #   Rscript compositional/scripts/paper_tables.R [<data_dir>] [<out_dir>]
 #   defaults: compositional/data/outputs (the unpacked deposit) and compositional/tables
@@ -30,7 +31,7 @@
 # the fitted composition (tab:regularise) and Figure 2.
 suppressPackageStartupMessages(library(data.table))
 args <- commandArgs(trailingOnly = TRUE)
-data_dir <- if (length(args) >= 1) args[1] else "compositional/data/outputs"
+data_dir <- if (length(args) >= 1) args[1] else "compositional/data/outputs/paper_data"
 out <- if (length(args) >= 2) args[2] else "compositional/tables"; dir.create(out, showWarnings = FALSE, recursive = TRUE)
 ALPHA <- 0.05; LFSR_THR <- 1e-3; LFSR_TOL <- 1e-9
 read_gz <- function(f) fread(cmd = paste("gzip -dc", shQuote(f)))
@@ -38,7 +39,8 @@ read_set <- function(stem) {   # a dataset released as one or several files
   fs <- Sys.glob(file.path(data_dir, paste0(stem, c("", "_*"), "_features.csv.gz")))
   fs <- fs[!grepl(paste0(stem, "_Ai_"), fs)]
   if (!length(fs)) return(NULL)
-  rbindlist(lapply(fs, read_gz), fill = TRUE) }
+  rbindlist(lapply(fs, read_gz), fill = TRUE)
+}
 # The microbiome benchmark's headline NBSR fit carries the per-sample dispersion offsets c_i (eq. disp with w_i the
 # centred sample indicator); the fit without them is reported as the base-model control.
 NBSR_MICRO <- "nbsr-laplace-wsample_wideint"; NBSR_MICRO_BASE <- "nbsr-laplace-wideint"; NBSR_MICRO_BOTH <- c(NBSR_MICRO, NBSR_MICRO_BASE)

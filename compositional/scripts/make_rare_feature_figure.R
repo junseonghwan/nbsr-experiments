@@ -13,7 +13,7 @@
 # Bottom row posterior of the control log proportion from the two actual fits (16,000 draws each), same x axis.
 #
 #   Rscript compositional/scripts/make_rare_feature_figure.R [<data_dir>] [<out_dir>]
-#   defaults: compositional/data/outputs/paper_data and compositional/figures
+#   defaults: compositional/outputs/paper_data (the unpacked deposit) and compositional/figures
 #
 # Inputs, in <data_dir> (part of the deposit):
 #   fig_rare_feature__loglik.csv.gz      the profile log-likelihood curves: feature, x, model, ll, and per feature
@@ -24,7 +24,7 @@
 # this script. Output: <out_dir>/fig_rare_feature.pdf and .png; the numbers quoted in the text are printed at the end.
 suppressPackageStartupMessages({ library(ggplot2); library(dplyr); library(grid) })
 args <- commandArgs(trailingOnly = TRUE)
-data_dir <- if (length(args) >= 1) args[1] else "compositional/data/outputs/paper_data"
+data_dir <- if (length(args) >= 1) args[1] else "compositional/outputs/paper_data"
 out_dir <- if (length(args) >= 2) args[2] else "compositional/figures"; dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
 read_gz <- function(f) read.csv(gzfile(file.path(data_dir, f)), check.names = FALSE, stringsAsFactors = FALSE)
 

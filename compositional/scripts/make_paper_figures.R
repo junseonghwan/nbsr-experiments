@@ -9,7 +9,7 @@
 # Full mode (default): reads the per-feature files below, draws every figure and, with --write-data, also writes
 # each figure's plotted data as <dir>/<figure>__<part>.csv.gz (a few MB in all).
 # Summary mode (--from-data <dir>): reads those files instead of the deposit and draws the same figures with the
-# same code, so the figures can be rebuilt from the paper repository's data/summary without the full outputs.
+# same code, so the figures can be rebuilt from an earlier --write-data run without the full outputs.
 #
 # Inputs, full mode (one row per method x case x n x replicate x feature, unfiltered; see the deposit's README):
 #   mirna_{nbsr,compositional,countbased}_features.csv.gz   miRNA benchmark: NBSR (HMC, Laplace); LinDA, ALDEx2, ANCOM-BC(2); DESeq2, edgeR
@@ -20,9 +20,10 @@
 #   fig_qvalue_<bench>.png, fig_lfsr_<bench>.png              adjusted p / lfsr against the true fold change
 #   fig_concentration.pdf                                       samples needed vs concentration, and the sweep
 #   fig_foldchange_<case>.png                                   estimated against true log fold change, microbiome
-# Not built here: Figure 2 (fig_rare_feature, scripts/make_rare_feature_figure.R in the paper repository), the
-# posterior of the compositional shift (scripts/shift_posterior_figure.R in nbsr-benchmarks), the compositional-shift
-# toy figure (drawn, not computed), and the calibration diagnostics fig2a/fig2b/fig3, which the paper no longer shows.
+# Not built here: Figure 2 (fig_rare_feature: compositional/scripts/make_rare_feature_figure.R, from the two
+# fig_rare_feature__*.csv.gz files in the deposit), the posterior of the compositional shift
+# (scripts/shift_posterior_figure.R in nbsr-benchmarks, needs the draws), the compositional-shift toy figure
+# (drawn, not computed), and the calibration diagnostics fig2a/fig2b/fig3, which the paper no longer shows.
 suppressPackageStartupMessages({ library(data.table); library(ggplot2) })
 args <- commandArgs(trailingOnly = TRUE)
 flag <- function(name) { i <- match(name, args); if (is.na(i)) NULL else args[i + 1] }

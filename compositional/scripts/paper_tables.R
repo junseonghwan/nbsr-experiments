@@ -14,13 +14,13 @@
 #                            rule, NBSR's lfsr and delta-method rows, ANCOM-BC2 without its filter, LinDA with its filter
 #   microbiome_common_set.csv  the appendix grid: the four methods on the genera every method tested
 #   matched_fdr_full_panel.csv  power at realised FDR 0.05 and 0.10 on the full panel, every Table 2 row (appendix)
-#   matched_fdr.csv          the same on the common set
 #   dispersion_variants.csv  the per-sample dispersion models on the fixed- and drawn-concentration generators
 #   table3_selex.csv         Table 3: calls on the 27 characterised variants and by direction on the rest
 #   permutation.csv          the label-permutation null: false positives per replicate, share of replicates with
 #                            a call, raw p below 0.05
-#   real_labels.csv          the case-control studies with their real labels: calls by direction, the
+#   real_labels.csv          the case-control studies with their real labels: calls by direction, calls on the
 #                            established colorectal-cancer genera
+#   established_genera.csv   per method, the estimate and adjusted p of each established genus (Baxter CRC)
 #   calibration.csv          appendix: coverage, z-sd and RMSE of NBSR (HMC) by n and feature type
 #   decision_rules.csv       appendix: the interval, lfsr and Bayesian-FDR rules on identical posteriors
 #   laplace_vs_hmc.csv       appendix: sampler against Laplace approximation (and its empirical-Bayes prior)

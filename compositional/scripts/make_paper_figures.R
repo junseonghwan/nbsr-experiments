@@ -97,28 +97,41 @@ prep_ranking <- function(bench, D) {
   AP <- D[, .(ap = ap_one(stat, is_de)), by = c("method_lab", REP)][, .(ap = mean(ap)), by = .(method_lab, sample_size)]
   list(pr = PR, ap = AP)
 }
+# The precision-recall panel is the paper's Figure 3: count-based methods in purple, compositional in teal, NBSR in
+# blue (HMC) and dot-dashed orange (Laplace), a dashed line at 95% precision; ANCOM-BC is not drawn there.
+rank_cols <- c(cols[c("NBSR (HMC)", "NBSR (Laplace)")], "DESeq2" = "#756bb1", "edgeR QLF" = "#756bb1", "edgeR LRT" = "#756bb1",
+               "LinDA" = "#2a9d8f", "ANCOM-BC2" = "#2a9d8f", "ALDEx2" = "#2a9d8f")
+rank_lty <- setNames(ifelse(names(rank_cols) == "NBSR (Laplace)", "dotdash", "solid"), names(rank_cols))
+theme_ranking <- function() theme_minimal(base_size = 10) +
+  theme(panel.grid.minor = element_blank(), panel.grid.major = element_line(colour = grid_col, linewidth = 0.35),
+        legend.position = "none", plot.title = element_text(face = "bold", size = 10), strip.text = element_text(face = "bold"),
+        plot.background = element_rect(fill = "white", colour = NA), plot.margin = margin(4, 4, 4, 4))
 draw_ranking <- function(bench, d) {
-  PR <- copy(d$pr); AP <- copy(d$ap); lv <- method_levels(bench)
+  lv <- intersect(method_levels(bench), names(rank_cols))
+  PR <- copy(d$pr)[method_lab %in% lv]; AP <- copy(d$ap)[method_lab %in% lv]
   PR[, method_lab := factor(method_lab, lv)]; AP[, method_lab := factor(method_lab, lv)]
   ns <- sort(unique(PR$sample_size))
   is_nbsr <- function(m) grepl("^NBSR", m)
-  PR <- rbind(PR[!is_nbsr(method_lab)], PR[is_nbsr(method_lab)])
-  p_a <- ggplot(PR, aes(recall, precision, colour = method_lab, group = method_lab)) + geom_path(aes(linewidth = is_nbsr(method_lab))) +
+  PR <- rbind(PR[!is_nbsr(method_lab)], PR[method_lab == "NBSR (HMC)"], PR[method_lab == "NBSR (Laplace)"])
+  p_a <- ggplot(PR, aes(recall, precision, colour = method_lab, group = method_lab)) +
+    geom_hline(yintercept = 0.95, linetype = "dashed", colour = "grey45", linewidth = 0.35) +
+    geom_path(aes(linewidth = is_nbsr(method_lab), linetype = method_lab)) +
     facet_wrap(~sample_size, nrow = 1, labeller = labeller(sample_size = function(x) paste0("n = ", x))) +
-    scale_linewidth_manual(values = c(`FALSE` = 0.4, `TRUE` = 0.9)) + scale_colour_manual(values = cols) +
+    scale_linewidth_manual(values = c(`FALSE` = 0.55, `TRUE` = 1.15)) + scale_colour_manual(values = rank_cols) + scale_linetype_manual(values = rank_lty) +
     scale_x_continuous(labels = pct, limits = c(0, 1)) + scale_y_continuous(labels = pct, limits = c(0, 1)) +
-    labs(title = "Precision against recall, pooled over replicates", x = "recall (perturbed features found)", y = "precision") + theme_paper()
+    labs(title = "Precision against recall, pooled over replicates", x = "recall (perturbed features found)", y = "precision") + theme_ranking()
   lab <- AP[sample_size == max(ns)][order(ap)]; lab[, y := ap]; gap <- 0.045
   for (i in seq_len(nrow(lab))[-1]) if (lab$y[i] - lab$y[i - 1] < gap) lab$y[i] <- lab$y[i - 1] + gap
-  lab[, y := y - max(0, max(y) - 1)]; lab[, colour := ifelse(is_nbsr(method_lab), cols[as.character(method_lab)], ink2)]
+  lab[, y := y - max(0, max(y) - 1)]; lab[, colour := ifelse(is_nbsr(method_lab), rank_cols[as.character(method_lab)], ink2)]
   xr <- range(ns); xpad <- diff(xr) * 0.55
-  p_b <- ggplot(AP, aes(sample_size, ap, colour = method_lab, group = method_lab)) + geom_line(aes(linewidth = is_nbsr(method_lab))) + geom_point(aes(size = is_nbsr(method_lab))) +
+  p_b <- ggplot(AP, aes(sample_size, ap, colour = method_lab, group = method_lab)) + geom_line(aes(linewidth = is_nbsr(method_lab), linetype = method_lab)) + geom_point(aes(size = is_nbsr(method_lab))) +
     geom_segment(data = lab, aes(x = max(ns) * 1.01, xend = max(ns) * 1.06, y = ap, yend = y), colour = grid_col, linewidth = 0.3) +
     geom_text(data = lab, aes(x = max(ns) * 1.07, y = y, label = method_lab), colour = lab$colour, hjust = 0, size = 2.3) +
-    scale_linewidth_manual(values = c(`FALSE` = 0.4, `TRUE` = 0.9)) + scale_size_manual(values = c(`FALSE` = 0.9, `TRUE` = 1.6)) + scale_colour_manual(values = cols) +
+    scale_linewidth_manual(values = c(`FALSE` = 0.55, `TRUE` = 1.15)) + scale_size_manual(values = c(`FALSE` = 0.9, `TRUE` = 1.6)) +
+    scale_colour_manual(values = rank_cols) + scale_linetype_manual(values = rank_lty) +
     scale_x_continuous(breaks = ns, limits = c(xr[1] * 0.9, xr[2] + xpad)) + scale_y_continuous(labels = pct, limits = c(0, 1)) + coord_cartesian(clip = "off") +
-    labs(title = "Mean average precision", x = "samples per condition", y = "average precision") + theme_paper()
-  ggsave(file.path(out, paste0("fig_ranking_", bench, "_pr.pdf")), p_a, width = 1.9 * length(ns) + 0.6, height = 2.4, device = "pdf")
+    labs(title = "Mean average precision", x = "samples per condition", y = "average precision") + theme_ranking()
+  ggsave(file.path(out, paste0("fig_ranking_", bench, "_pr.pdf")), p_a, width = 7.2, height = 2.7, device = "pdf")
   ggsave(file.path(out, paste0("fig_ranking_", bench, "_ap.pdf")), p_b, width = 3.0, height = 2.4, device = "pdf")
   cat("mean AP:\n"); print(dcast(AP[, .(method_lab, sample_size, v = sprintf("%.3f", ap))], method_lab ~ sample_size, value.var = "v"))
 }
